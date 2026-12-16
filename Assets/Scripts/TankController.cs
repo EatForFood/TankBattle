@@ -4,7 +4,10 @@ using Unity.Netcode;
 public class TankController : NetworkBehaviour
 {
     public float moveSpeed = 5f;
-    public float rotateSpeed = 180f;   // degrees per second
+    public float rotateSpeed = 180f;   // degrees per
+                                       // 
+    public GameObject bulletPrefab;
+    public Transform firePoint;
 
     Rigidbody2D rb;
 
@@ -20,18 +23,30 @@ public class TankController : NetworkBehaviour
         }
     }
 
-    void FixedUpdate()
+    void Update()
     {
-        // Each window controls only the tank it owns
         if (!IsOwner) return;
 
-        float turn = Input.GetAxisRaw("Horizontal");   // left/right arrows
-        float drive = Input.GetAxisRaw("Vertical");    // up/down arrows
+        if (Input.GetKeyDown(KeyCode.Space))
+            ShootServerRpc();   // ask the server to fire
+    }
 
-        // Left arrow = turn left
+    void FixedUpdate()
+    {
+        if (!IsOwner) return;
+
+        float turn = Input.GetAxisRaw("Horizontal");
+        float drive = Input.GetAxisRaw("Vertical");
+
         rb.MoveRotation(rb.rotation - turn * rotateSpeed * Time.fixedDeltaTime);
-
-        // Move along the direction the tank is facing
         rb.MovePosition(rb.position + (Vector2)transform.up * drive * moveSpeed * Time.fixedDeltaTime);
+    }
+
+    [ServerRpc]
+    void ShootServerRpc(ServerRpcParams rpcParams = default)
+    {
+        GameObject bullet = Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
+        bullet.GetComponent<Bullet>().shooterId = rpcParams.Receive.SenderClientId;
+        bullet.GetComponent<NetworkObject>().Spawn();   // now exists on all clients
     }
 }
