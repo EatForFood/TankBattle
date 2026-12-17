@@ -11,22 +11,27 @@ public class Bullet : NetworkBehaviour
 
     void Update()
     {
-        if (!IsServer) return;   // only the server moves bullets
+        if (IsServer) // only the server moves bullets
+        {               
+            transform.position += transform.up * speed * Time.deltaTime;
 
-        transform.position += transform.up * speed * Time.deltaTime;
-
-        timer += Time.deltaTime;
-        if (timer >= lifetime) DespawnBullet();
+            timer += Time.deltaTime;
+            if (timer >= lifetime) DespawnBullet();
+        }
     }
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (!IsServer) return;
-
-        TankController tank = other.GetComponent<TankController>();
-        if (tank != null && tank.OwnerClientId == shooterId) return;   // ignore own tank
-
-        DespawnBullet();   // hit a wall or the other tank
+        if (IsServer)
+        {
+            TankController tank = other.GetComponent<TankController>();
+            if (tank != null)
+            {
+                if (tank.OwnerClientId == shooterId) return;   // ignore own tank
+                tank.TakeHit(shooterId);
+            }
+            DespawnBullet();
+        }
     }
 
     void DespawnBullet()
